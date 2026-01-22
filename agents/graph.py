@@ -17,7 +17,7 @@ os.environ['LANGSMITH_WORKSPACE_ID'] = os.getenv('WORKSPACE')
 os.environ['LANGSMITH_TRACING'] = "true"
 
 groq_llm = ChatGroq(
-    model="llama-3.3-70b-versatile",
+    model="qwen/qwen3-32b",
     temperature=0.5
 )
 
@@ -38,7 +38,7 @@ def architect_agent(state: AgentState):
     plan: Plan = state["plan"]
     prompt = architect_prompt(plan)
     response = groq_llm.with_structured_output(TaskPlan).invoke(prompt)
-    # TaskPlan model has extra="allow" and we want to keep the plan ref if needed, 
+    # taskPlan model has extra="allow" and we want to keep the plan ref if needed, 
     # but based on prompt it's mostly about implementation_steps
     return {"task_plan": response}
 
@@ -62,13 +62,16 @@ def coder_agent(state: AgentState) -> dict:
         "Use write_file(path, content) to save your changes."
     )
 
+    print(f"--- Coding Step {coder_state.current_step_idx + 1}/{len(steps)}: {current_task.filepath} ---")
     coder_tools = [read_file, write_file, list_files, get_current_directory]
-    agent_executor = create_react_agent(groq_llm, coder_tools, state_modifier=system_prompt)
+    agent_executor = create_react_agent(groq_llm, coder_tools, prompt=system_prompt)
     
-    agent_executor.invoke({"messages": [HumanMessage(content=user_prompt)]})
+    try:
+        agent_executor.invoke({"messages": [HumanMessage(content=user_prompt)]})
+    except Exception as e:
+        print(f"Error in coder_agent for {current_task.filepath}: {e}")
 
     coder_state.current_step_idx += 1
-    # We explicitly set status=None to ensure the loop continues if not done
     return {"coder_state": coder_state, "status": None}
 
 def review_agent(state: AgentState) -> dict:
@@ -97,12 +100,11 @@ def review_agent(state: AgentState) -> dict:
     print(f"--- Reviewing Step {review_state.current_step_idx + 1}/{len(steps)}: {current_task.filepath} ---")
     
     review_tools = [read_file, write_file, list_files, get_current_directory, run_cmd]
-    agent_executor = create_react_agent(groq_llm, review_tools, state_modifier=system_prompt)
+    agent_executor = create_react_agent(groq_llm, review_tools, prompt=system_prompt)
 
     agent_executor.invoke({"messages": [HumanMessage(content=user_prompt)]})
 
     review_state.current_step_idx += 1
-    # We explicitly set status=None to ensure the loop continues if not done
     return {"review_state": review_state, "status": None}
 
 def coder_should_continue(state: AgentState):
