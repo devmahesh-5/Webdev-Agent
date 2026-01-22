@@ -11,7 +11,8 @@ The system takes a user prompt and automatically plans, breaks down, and writes 
 1. **Planner Agent** → takes the user prompt and creates engineering plan which will be useful for architect agent
 2. **Architect Agent** → converts the plan into step‑by‑step coding tasks with file paths and implimentation steps 
 3. **Coder Agent** → implements each step by writing code into files on doning so, it will update coder state in each agentic step and check if the work is done if done the agent will update coder state to **Done** 
-4. **LangGraph** → controls the flow and loops the coder until work is complete
+4. **Reviewer Agent** → implements each step by reviewing code into files with resoect to every other file on doning so, it will update reviewer state in each agentic step and check if the work is done if done the agent will update reviewer state to **Done** 
+5. **LangGraph** → controls the flow and loops the coder until work is complete
 
 The process stops only when the coder marks the project as done.
 
@@ -44,9 +45,9 @@ The process stops only when the coder marks the project as done.
 ## LangGraph Flow
 
 ```text
-User → Planner → Architect → Coder → End
-                                ↑
-                         (loop until done)
+User → Planner → Architect → Coder → Reviewer     →  End
+                                ↑         ↑  
+                   (loop until done) (loop until done)
 ```
 
 A conditional edge sends control back to the coder if the work is not finished.
@@ -73,6 +74,7 @@ projects/   # Generated projects
 ```bash
 pip install -r requirement.txt
 python agents/graph.py
+# remember for project u need to give prompt in graph.py with agent.invoke() method
 ```
 
 ---
